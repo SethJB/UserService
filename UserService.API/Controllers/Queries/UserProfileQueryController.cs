@@ -18,12 +18,14 @@ public class UserProfileQueryController : ControllerBase
     public async Task<IActionResult> GetUserProfile(Guid id)
     {
         var userProfile = await _userProfileService.GetUserProfileAsync(id);
-        return userProfile is null ? NotFound() : Ok(userProfile);
+        return userProfile is null || userProfile.UserId != User.UserId() ? NotFound() : Ok(userProfile);
     }
 
     [HttpGet("user/{userId:guid}")]
     public async Task<IActionResult> GetUserProfileByUserId(Guid userId)
     {
+        if (userId != User.UserId()) return Forbid();
+
         var userProfile = await _userProfileService.GetUserProfileByUserIdAsync(userId);
         return userProfile is null ? NotFound() : Ok(userProfile);
     }

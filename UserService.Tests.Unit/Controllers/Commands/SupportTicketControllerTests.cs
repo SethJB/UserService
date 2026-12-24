@@ -11,11 +11,14 @@ public class SupportTicketControllerTests
 {
     private readonly Mock<ISupportTicketService> _serviceMock;
     private readonly SupportTicketController _sut;
+    private readonly UserResponseDto _me = new() { Id = Guid.NewGuid(), Email = "me@example.com" };
 
     public SupportTicketControllerTests()
     {
         _serviceMock = new Mock<ISupportTicketService>();
-        _sut = new SupportTicketController(_serviceMock.Object);
+        var users = new Mock<IUserService>();
+        users.Setup(u => u.GetUserAsync(_me.Id)).ReturnsAsync(_me);
+        _sut = new SupportTicketController(_serviceMock.Object, users.Object).SignedInAs(_me.Id);
     }
 
     private static SupportTicketResponseDto SampleResponse(int ticketNumber = 1) => new()
@@ -36,13 +39,10 @@ public class SupportTicketControllerTests
         var dto = new CreateSupportTicketDto
         {
             Subject = "Help needed",
-            Description = "Please help me.",
-            UserEmail = "user@example.com",
-            UserFirstName = "John",
-            UserLastName = "Smith"
+            Description = "Please help me."
         };
         var created = SampleResponse(ticketNumber: 1);
-        _serviceMock.Setup(s => s.CreateTicketAsync(dto)).ReturnsAsync(created);
+        _serviceMock.Setup(s => s.CreateTicketAsync(dto, _me)).ReturnsAsync(created);
 
         var result = await _sut.CreateTicket(dto);
 
@@ -58,13 +58,12 @@ public class SupportTicketControllerTests
     {
         var dto = new CreateSupportTicketDto
         {
-            Subject = "Test", Description = "Test",
-            UserEmail = "a@b.com", UserFirstName = "A", UserLastName = "B"
+            Subject = "Test", Description = "Test"
         };
-        _serviceMock.Setup(s => s.CreateTicketAsync(dto)).ReturnsAsync(SampleResponse());
+        _serviceMock.Setup(s => s.CreateTicketAsync(dto, _me)).ReturnsAsync(SampleResponse());
 
         await _sut.CreateTicket(dto);
 
-        _serviceMock.Verify(s => s.CreateTicketAsync(dto), Times.Once);
+        _serviceMock.Verify(s => s.CreateTicketAsync(dto, _me), Times.Once);
     }
 }

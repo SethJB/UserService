@@ -11,17 +11,18 @@ public class UserProfileQueryControllerTests
 {
     private readonly Mock<IUserProfileService> _serviceMock;
     private readonly UserProfileQueryController _sut;
+    private static readonly Guid Me = Guid.NewGuid();
 
     public UserProfileQueryControllerTests()
     {
         _serviceMock = new Mock<IUserProfileService>();
-        _sut = new UserProfileQueryController(_serviceMock.Object);
+        _sut = new UserProfileQueryController(_serviceMock.Object).SignedInAs(Me);
     }
 
     private static UserProfileResponseDto SampleResponse(Guid? id = null, Guid? userId = null) => new()
     {
         Id = id ?? Guid.NewGuid(),
-        UserId = userId ?? Guid.NewGuid(),
+        UserId = userId ?? Me,
         DisplayName = "Test User",
         Avatar = "/uploads/avatars/sample.png",
         Bio = "A short bio.",
@@ -71,7 +72,7 @@ public class UserProfileQueryControllerTests
     [Fact]
     public async Task GetUserProfileByUserId_ProfileExists_Returns200WithBody()
     {
-        var userId = Guid.NewGuid();
+        var userId = Me;
         var profile = SampleResponse(userId: userId);
         _serviceMock.Setup(s => s.GetUserProfileByUserIdAsync(userId)).ReturnsAsync(profile);
 
@@ -87,7 +88,7 @@ public class UserProfileQueryControllerTests
     {
         _serviceMock.Setup(s => s.GetUserProfileByUserIdAsync(It.IsAny<Guid>())).ReturnsAsync((UserProfileResponseDto?)null);
 
-        var result = await _sut.GetUserProfileByUserId(Guid.NewGuid());
+        var result = await _sut.GetUserProfileByUserId(Me);
 
         result.Should().BeOfType<NotFoundResult>();
     }
@@ -95,11 +96,21 @@ public class UserProfileQueryControllerTests
     [Fact]
     public async Task GetUserProfileByUserId_CallsServiceWithCorrectUserId()
     {
-        var userId = Guid.NewGuid();
+        var userId = Me;
         _serviceMock.Setup(s => s.GetUserProfileByUserIdAsync(userId)).ReturnsAsync(SampleResponse(userId: userId));
 
         await _sut.GetUserProfileByUserId(userId);
 
         _serviceMock.Verify(s => s.GetUserProfileByUserIdAsync(userId), Times.Once);
+    }
+
+    [Fact]
+    public async Task SomeoneElsesProfile_IsHidden()
+    {
+        var theirs = SampleResponse(userId: Guid.NewGuid());
+        _serviceMock.Setup(s => s.GetUserProfileAsync(theirs.Id)).ReturnsAsync(theirs);
+
+        (await _sut.GetUserProfile(theirs.Id)).Should().BeOfType<NotFoundResult>();
+        (await _sut.GetUserProfileByUserId(theirs.UserId)).Should().BeOfType<ForbidResult>();
     }
 }

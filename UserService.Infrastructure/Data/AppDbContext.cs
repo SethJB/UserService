@@ -20,7 +20,11 @@ public class AppDbContext : DbContext
             entity.HasIndex(u => u.Username).IsUnique();
             entity.HasIndex(u => u.Email).IsUnique();
             entity.Property(u => u.Username).HasMaxLength(100).IsRequired();
-            entity.Property(u => u.Email).HasMaxLength(256).IsRequired();
+            entity.Property(u => u.Email).HasMaxLength(256);
+            entity.HasIndex(u => u.PhoneNumber).IsUnique();
+            entity.Property(u => u.PhoneNumber).HasMaxLength(16);
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_Users_EmailOrPhone", "\"Email\" IS NOT NULL OR \"PhoneNumber\" IS NOT NULL"));
             entity.Property(u => u.PasswordHash).IsRequired();
             entity.Property(u => u.FirstName).HasMaxLength(100).IsRequired();
             entity.Property(u => u.LastName).HasMaxLength(100).IsRequired();
@@ -36,6 +40,7 @@ public class AppDbContext : DbContext
             entity.Property(t => t.Subject).HasMaxLength(50).IsRequired();
             entity.Property(t => t.Description).HasMaxLength(1000).IsRequired();
             entity.Property(t => t.UserEmail).HasMaxLength(256).IsRequired();
+            entity.Property(t => t.UserPhone).HasMaxLength(16);
             entity.Property(t => t.UserFirstName).HasMaxLength(100).IsRequired();
             entity.Property(t => t.UserLastName).HasMaxLength(100).IsRequired();
         });

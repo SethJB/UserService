@@ -6,16 +6,18 @@ namespace UserService.Core.Services;
 
 public class SupportTicketService(ISupportTicketRepository repository, IEmailService emailService) : ISupportTicketService
 {
-    public async Task<SupportTicketResponseDto> CreateTicketAsync(CreateSupportTicketDto dto)
+    public async Task<SupportTicketResponseDto> CreateTicketAsync(CreateSupportTicketDto dto, UserResponseDto author)
     {
         var ticket = new SupportTicket
         {
             Id = Guid.NewGuid(),
             Subject = dto.Subject,
             Description = dto.Description,
-            UserEmail = dto.UserEmail,
-            UserFirstName = dto.UserFirstName,
-            UserLastName = dto.UserLastName,
+            UserId = author.Id,
+            UserEmail = author.Email ?? string.Empty,
+            UserPhone = author.PhoneNumber,
+            UserFirstName = author.FirstName,
+            UserLastName = author.LastName,
             CreatedAt = DateTime.UtcNow
         };
 
@@ -51,7 +53,9 @@ public class SupportTicketService(ISupportTicketRepository repository, IEmailSer
         TicketNumber = ticket.TicketNumber,
         Subject = ticket.Subject,
         Description = ticket.Description,
+        UserId = ticket.UserId,
         UserEmail = ticket.UserEmail,
+        UserPhone = ticket.UserPhone,
         UserFirstName = ticket.UserFirstName,
         UserLastName = ticket.UserLastName,
         CreatedAt = ticket.CreatedAt

@@ -11,11 +11,14 @@ public class SupportTicketQueryControllerTests
 {
     private readonly Mock<ISupportTicketService> _serviceMock;
     private readonly SupportTicketQueryController _sut;
+    private static readonly Guid Me = Guid.NewGuid();
 
     public SupportTicketQueryControllerTests()
     {
         _serviceMock = new Mock<ISupportTicketService>();
-        _sut = new SupportTicketQueryController(_serviceMock.Object);
+        var users = new Mock<IUserService>();
+        users.Setup(u => u.GetUserAsync(Me)).ReturnsAsync(new UserResponseDto { Id = Me, Email = "user@example.com" });
+        _sut = new SupportTicketQueryController(_serviceMock.Object, users.Object).SignedInAs(Me);
     }
 
     private static SupportTicketResponseDto SampleResponse(Guid? id = null, int ticketNumber = 1) => new()
@@ -24,6 +27,7 @@ public class SupportTicketQueryControllerTests
         TicketNumber = ticketNumber,
         Subject = "Test Subject",
         Description = "Test Description",
+        UserId = Me,
         UserEmail = "user@example.com",
         UserFirstName = "Test",
         UserLastName = "User",
@@ -100,9 +104,25 @@ public class SupportTicketQueryControllerTests
     {
         _serviceMock.Setup(s => s.GetTicketsByEmailAsync(It.IsAny<string>())).ReturnsAsync(new List<SupportTicketResponseDto>());
 
-        var result = await _sut.GetTicketsByEmail("nobody@example.com");
+        var result = await _sut.GetTicketsByEmail("user@example.com");
 
         var ok = result.Should().BeOfType<OkObjectResult>().Subject;
         ok.Value.Should().BeEquivalentTo(new List<SupportTicketResponseDto>());
     }
+
+    // --- Ownership ---
+
+    [Fact]
+    public async Task GetTicket_SomeoneElsesTicket_Returns404()
+    {
+        var theirs = SampleResponse();
+        theirs.UserId = Guid.NewGuid();
+        _serviceMock.Setup(s => s.GetTicketAsync(theirs.Id)).ReturnsAsync(theirs);
+
+        (await _sut.GetTicket(theirs.Id)).Should().BeOfType<NotFoundResult>();
+    }
+
+    [Fact]
+    public async Task GetTicketsByEmail_SomeoneElsesEmail_IsForbidden() =>
+        (await _sut.GetTicketsByEmail("other@example.com")).Should().BeOfType<ForbidResult>();
 }

@@ -4,9 +4,9 @@ namespace UserService.Core.DTOs;
 
 public class SignInDto
 {
+    /// <summary>Email address or phone number.</summary>
     [Required]
-    [EmailAddress]
-    public string Email { get; set; } = string.Empty;
+    public string Identifier { get; set; } = string.Empty;
 
     [Required]
     public string Password { get; set; } = string.Empty;

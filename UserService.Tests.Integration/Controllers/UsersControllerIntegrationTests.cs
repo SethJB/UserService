@@ -18,6 +18,7 @@ public class UsersControllerIntegrationTests : IClassFixture<IntegrationTestWebA
     private static UserDto ValidCreateDto(string suffix = "") => new()
     {
         Username = $"testuser{suffix}",
+        Identifier = $"test{suffix}@example.com",
         Email = $"test{suffix}@example.com",
         Password = "P@ssword123",
         FirstName = "Test",
@@ -33,7 +34,7 @@ public class UsersControllerIntegrationTests : IClassFixture<IntegrationTestWebA
         await _client.PostAsJsonAsync("/v1/users/register", dto);
 
         var response = await _client.PostAsJsonAsync("/v1/users/signin",
-            new SignInDto { Email = dto.Email!, Password = dto.Password! });
+            new SignInDto { Identifier = dto.Email!, Password = dto.Password! });
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<UserResponseDto>();
@@ -51,7 +52,7 @@ public class UsersControllerIntegrationTests : IClassFixture<IntegrationTestWebA
         await _client.PostAsJsonAsync("/v1/users/register", dto);
 
         var response = await _client.PostAsJsonAsync("/v1/users/signin",
-            new SignInDto { Email = dto.Email!, Password = "WrongPass!" });
+            new SignInDto { Identifier = dto.Email!, Password = "WrongPass!" });
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
@@ -60,7 +61,7 @@ public class UsersControllerIntegrationTests : IClassFixture<IntegrationTestWebA
     public async Task SignIn_UnknownEmail_Returns401()
     {
         var response = await _client.PostAsJsonAsync("/v1/users/signin",
-            new SignInDto { Email = "ghost@example.com", Password = "any" });
+            new SignInDto { Identifier = "ghost@example.com", Password = "any" });
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
@@ -95,7 +96,7 @@ public class UsersControllerIntegrationTests : IClassFixture<IntegrationTestWebA
         var dto = ValidCreateDto("_dup_user");
         await _client.PostAsJsonAsync("/v1/users/register",dto);
 
-        var dto2 = new UserDto { Username = dto.Username, Email = "different@example.com", Password = dto.Password, FirstName = dto.FirstName, LastName = dto.LastName };
+        var dto2 = new UserDto { Username = dto.Username, Identifier = "different@example.com", Password = dto.Password, FirstName = dto.FirstName, LastName = dto.LastName };
         var response = await _client.PostAsJsonAsync("/v1/users/register",dto2);
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
@@ -107,7 +108,7 @@ public class UsersControllerIntegrationTests : IClassFixture<IntegrationTestWebA
         var dto = ValidCreateDto("_dup_email");
         await _client.PostAsJsonAsync("/v1/users/register",dto);
 
-        var dto2 = new UserDto { Username = "differentuser", Email = dto.Email, Password = dto.Password, FirstName = dto.FirstName, LastName = dto.LastName };
+        var dto2 = new UserDto { Username = "differentuser", Identifier = dto.Email, Password = dto.Password, FirstName = dto.FirstName, LastName = dto.LastName };
         var response = await _client.PostAsJsonAsync("/v1/users/register",dto2);
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
@@ -117,7 +118,7 @@ public class UsersControllerIntegrationTests : IClassFixture<IntegrationTestWebA
     public async Task CreateUser_InvalidEmail_Returns400()
     {
         var base_dto = ValidCreateDto("_bad");
-        var dto = new UserDto { Username = base_dto.Username, Email = "not-an-email", Password = base_dto.Password, FirstName = base_dto.FirstName, LastName = base_dto.LastName };
+        var dto = new UserDto { Username = base_dto.Username, Identifier = "not-an-email", Password = base_dto.Password, FirstName = base_dto.FirstName, LastName = base_dto.LastName };
         var response = await _client.PostAsJsonAsync("/v1/users/register",dto);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);

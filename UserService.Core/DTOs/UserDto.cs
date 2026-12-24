@@ -7,6 +7,9 @@ public class UserDto
     [MinLength(3)]
     public string? Username { get; set; }
 
+    /// <summary>Email address or phone number. Used when registering.</summary>
+    public string? Identifier { get; set; }
+
     [EmailAddress]
     public string? Email { get; set; }
 

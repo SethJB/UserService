@@ -12,6 +12,10 @@ public class SupportTicketServiceTests
     private readonly Mock<ISupportTicketRepository> _repositoryMock;
     private readonly Mock<IEmailService> _emailServiceMock;
     private readonly SupportTicketService _sut;
+    private static readonly UserResponseDto Author = new()
+    {
+        Id = Guid.NewGuid(), Email = "jane@example.com", FirstName = "Jane", LastName = "Doe",
+    };
 
     public SupportTicketServiceTests()
     {
@@ -42,15 +46,12 @@ public class SupportTicketServiceTests
         var dto = new CreateSupportTicketDto
         {
             Subject = "Password reset",
-            Description = "I need my password reset.",
-            UserEmail = "jane@example.com",
-            UserFirstName = "Jane",
-            UserLastName = "Doe"
+            Description = "I need my password reset."
         };
         _repositoryMock.Setup(r => r.CreateAsync(It.IsAny<SupportTicket>()))
             .ReturnsAsync((SupportTicket t) => { t.TicketNumber = 42; return t; });
 
-        var result = await _sut.CreateTicketAsync(dto);
+        var result = await _sut.CreateTicketAsync(dto, Author);
 
         result.Should().NotBeNull();
         result.Subject.Should().Be("Password reset");
@@ -68,12 +69,11 @@ public class SupportTicketServiceTests
     {
         var dto = new CreateSupportTicketDto
         {
-            Subject = "Test", Description = "Test desc",
-            UserEmail = "a@b.com", UserFirstName = "A", UserLastName = "B"
+            Subject = "Test", Description = "Test desc"
         };
         _repositoryMock.Setup(r => r.CreateAsync(It.IsAny<SupportTicket>())).ReturnsAsync((SupportTicket t) => t);
 
-        var result = await _sut.CreateTicketAsync(dto);
+        var result = await _sut.CreateTicketAsync(dto, Author);
 
         result.CreatedAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(5));
     }
@@ -84,21 +84,19 @@ public class SupportTicketServiceTests
         var dto = new CreateSupportTicketDto
         {
             Subject = "Billing issue",
-            Description = "I was charged twice.",
-            UserEmail = "test@test.com",
-            UserFirstName = "Tom",
-            UserLastName = "Smith"
+            Description = "I was charged twice."
         };
         _repositoryMock.Setup(r => r.CreateAsync(It.IsAny<SupportTicket>())).ReturnsAsync((SupportTicket t) => t);
 
-        await _sut.CreateTicketAsync(dto);
+        await _sut.CreateTicketAsync(dto, Author);
 
         _repositoryMock.Verify(r => r.CreateAsync(It.Is<SupportTicket>(t =>
             t.Subject == "Billing issue" &&
             t.Description == "I was charged twice." &&
-            t.UserEmail == "test@test.com" &&
-            t.UserFirstName == "Tom" &&
-            t.UserLastName == "Smith"
+            t.UserId == Author.Id &&
+            t.UserEmail == "jane@example.com" &&
+            t.UserFirstName == "Jane" &&
+            t.UserLastName == "Doe"
         )), Times.Once);
     }
 
@@ -108,20 +106,17 @@ public class SupportTicketServiceTests
         var dto = new CreateSupportTicketDto
         {
             Subject = "Email test",
-            Description = "Check email is sent.",
-            UserEmail = "notify@example.com",
-            UserFirstName = "Alice",
-            UserLastName = "Smith"
+            Description = "Check email is sent."
         };
         _repositoryMock.Setup(r => r.CreateAsync(It.IsAny<SupportTicket>()))
             .ReturnsAsync((SupportTicket t) => { t.TicketNumber = 10; return t; });
 
-        var result = await _sut.CreateTicketAsync(dto);
+        var result = await _sut.CreateTicketAsync(dto, Author);
 
         _emailServiceMock.Verify(e => e.SendSupportTicketNotificationAsync(
             It.Is<SupportTicketResponseDto>(r =>
                 r.Subject == "Email test" &&
-                r.UserEmail == "notify@example.com" &&
+                r.UserEmail == "jane@example.com" &&
                 r.TicketNumber == 10
             )), Times.Once);
     }

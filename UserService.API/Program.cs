@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using UserService.API;
 using UserService.Core.Interfaces;
 using UserService.Core.Services;
 using UserService.Core.Settings;
@@ -9,6 +10,7 @@ using UserService.Infrastructure.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
+builder.Services.AddPantryAuth();
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -41,7 +43,13 @@ app.UseSwaggerUI(options =>
 
 app.UseHttpsRedirection();
 app.UseStaticFiles();
+app.UseCsrfHeader();
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapControllers();
+
+// Makes the key files at startup, so the other services can read the public key.
+app.Services.GetRequiredService<TokenIssuer>();
 
 app.Run();
 

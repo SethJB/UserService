@@ -51,7 +51,7 @@ public static class SupportTicketEmailTemplate
                         <tr>
                           <td style="padding:10px 0;border-bottom:1px solid #f0f0f0;">
                             <span style="display:block;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:#999;margin-bottom:4px;">Email Address</span>
-                            <span style="font-size:15px;color:#2980b9;">{ticket.UserEmail}</span>
+                            <span style="font-size:15px;color:#2980b9;">{(ticket.UserEmail.Length > 0 ? ticket.UserEmail : ticket.UserPhone)}</span>
                           </td>
                         </tr>
                       </table>

@@ -23,6 +23,9 @@ public class UserRepository : IUserRepository
     public Task<User?> GetByEmailAsync(string email) =>
         _context.Users.FirstOrDefaultAsync(u => u.Email == email);
 
+    public Task<User?> GetByPhoneNumberAsync(string phoneNumber) =>
+        _context.Users.FirstOrDefaultAsync(u => u.PhoneNumber == phoneNumber);
+
     public async Task<User> CreateAsync(User user)
     {
         _context.Users.Add(user);
@@ -42,4 +45,7 @@ public class UserRepository : IUserRepository
 
     public Task<bool> ExistsByEmailAsync(string email) =>
         _context.Users.AnyAsync(u => u.Email == email);
+
+    public Task<bool> ExistsByPhoneNumberAsync(string phoneNumber) =>
+        _context.Users.AnyAsync(u => u.PhoneNumber == phoneNumber);
 }

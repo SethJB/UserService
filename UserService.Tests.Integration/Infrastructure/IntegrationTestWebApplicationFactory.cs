@@ -27,6 +27,13 @@ public class IntegrationTestWebApplicationFactory : WebApplicationFactory<Progra
         await base.DisposeAsync();
     }
 
+    // Writes need this header. The client keeps the sign-in cookie from register or signin by itself.
+    protected override void ConfigureClient(HttpClient client)
+    {
+        base.ConfigureClient(client);
+        client.DefaultRequestHeaders.Add("X-Requested-With", "pantry");
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureServices(services =>

@@ -6,22 +6,32 @@ using UserService.Tests.Integration.Infrastructure;
 
 namespace UserService.Tests.Integration.Controllers;
 
-public class SupportTicketIntegrationTests : IClassFixture<IntegrationTestWebApplicationFactory>
+public class SupportTicketIntegrationTests : IClassFixture<IntegrationTestWebApplicationFactory>, IAsyncLifetime
 {
     private readonly HttpClient _client;
+    private readonly string _email = $"ticket_{Guid.NewGuid():N}@example.com";
 
     public SupportTicketIntegrationTests(IntegrationTestWebApplicationFactory factory)
     {
         _client = factory.CreateClient();
     }
 
+    // Tickets belong to the signed-in user, so each test starts with a new account.
+    public async Task InitializeAsync()
+    {
+        var response = await _client.PostAsJsonAsync("/v1/users/register", new
+        {
+            identifier = _email, password = "test-password-1", firstName = "Jane", lastName = "Doe"
+        });
+        response.EnsureSuccessStatusCode();
+    }
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     private static CreateSupportTicketDto ValidDto(string subject = "Login issue") => new()
     {
         Subject = subject,
-        Description = "I am unable to log into my account after the recent update.",
-        UserEmail = "support@example.com",
-        UserFirstName = "Jane",
-        UserLastName = "Doe"
+        Description = "I am unable to log into my account after the recent update."
     };
 
     // --- POST /api/support-tickets ---
@@ -36,7 +46,7 @@ public class SupportTicketIntegrationTests : IClassFixture<IntegrationTestWebApp
         body!.Id.Should().NotBeEmpty();
         body.TicketNumber.Should().BeGreaterThan(0);
         body.Subject.Should().Be("Login issue");
-        body.UserEmail.Should().Be("support@example.com");
+        body.UserEmail.Should().Be(_email);
         body.UserFirstName.Should().Be("Jane");
         body.UserLastName.Should().Be("Doe");
         body.CreatedAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(10));
@@ -78,17 +88,6 @@ public class SupportTicketIntegrationTests : IClassFixture<IntegrationTestWebApp
     {
         var dto = ValidDto();
         dto.Description = new string('D', 1001);
-
-        var response = await _client.PostAsJsonAsync("/v1/support-tickets", dto);
-
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-    }
-
-    [Fact]
-    public async Task CreateTicket_InvalidEmail_Returns400()
-    {
-        var dto = ValidDto();
-        dto.UserEmail = "not-an-email";
 
         var response = await _client.PostAsJsonAsync("/v1/support-tickets", dto);
 
@@ -154,27 +153,22 @@ public class SupportTicketIntegrationTests : IClassFixture<IntegrationTestWebApp
     [Fact]
     public async Task GetTicketsByEmail_MultipleTickets_ReturnsAll()
     {
-        var email = $"multi_{Guid.NewGuid():N}@example.com";
-        var dto1 = ValidDto("Issue 1"); dto1.UserEmail = email;
-        var dto2 = ValidDto("Issue 2"); dto2.UserEmail = email;
-        await _client.PostAsJsonAsync("/v1/support-tickets", dto1);
-        await _client.PostAsJsonAsync("/v1/support-tickets", dto2);
+        await _client.PostAsJsonAsync("/v1/support-tickets", ValidDto("Issue 1"));
+        await _client.PostAsJsonAsync("/v1/support-tickets", ValidDto("Issue 2"));
 
-        var response = await _client.GetAsync($"/v1/support-tickets/user/{email}");
+        var response = await _client.GetAsync($"/v1/support-tickets/user/{_email}");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<List<SupportTicketResponseDto>>();
         body!.Should().HaveCount(2);
-        body.Should().OnlyContain(t => t.UserEmail == email);
+        body.Should().OnlyContain(t => t.UserEmail == _email);
     }
 
     [Fact]
-    public async Task GetTicketsByEmail_NoTickets_ReturnsEmptyList()
+    public async Task GetTicketsByEmail_SomeoneElses_IsForbidden()
     {
         var response = await _client.GetAsync($"/v1/support-tickets/user/nobody_{Guid.NewGuid():N}@example.com");
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var body = await response.Content.ReadFromJsonAsync<List<SupportTicketResponseDto>>();
-        body!.Should().BeEmpty();
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 }

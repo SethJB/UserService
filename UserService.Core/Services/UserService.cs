@@ -26,18 +26,29 @@ public class UserService : IUserService
 
     public async Task<UserResponseDto> CreateUserAsync(UserDto dto)
     {
-        if (await _repository.ExistsByUsernameAsync(dto.Username!))
+        var identifier = LoginIdentifier.Parse(dto.Identifier)
+            ?? throw new ArgumentException("Enter a valid email address or phone number.");
+
+        // Sign-in is by email or phone, so a username is optional. The column is required and unique,
+        // so make one up when none is given.
+        var username = string.IsNullOrWhiteSpace(dto.Username) ? Guid.NewGuid().ToString("N") : dto.Username;
+
+        if (await _repository.ExistsByUsernameAsync(username))
             throw new InvalidOperationException($"Username '{dto.Username}' is already taken.");
 
-        if (await _repository.ExistsByEmailAsync(dto.Email!))
-            throw new InvalidOperationException($"Email '{dto.Email}' is already registered.");
+        if (identifier.Email is not null && await _repository.ExistsByEmailAsync(identifier.Email))
+            throw new InvalidOperationException($"Email '{identifier.Email}' is already registered.");
+
+        if (identifier.PhoneNumber is not null && await _repository.ExistsByPhoneNumberAsync(identifier.PhoneNumber))
+            throw new InvalidOperationException("That phone number is already registered.");
 
         var now = DateTime.UtcNow;
         var user = new User
         {
             Id = Guid.NewGuid(),
-            Username = dto.Username!,
-            Email = dto.Email!,
+            Username = username,
+            Email = identifier.Email,
+            PhoneNumber = identifier.PhoneNumber,
             PasswordHash = _passwordHasher.Hash(dto.Password!),
             FirstName = dto.FirstName!,
             LastName = dto.LastName!,
@@ -95,17 +106,23 @@ public class UserService : IUserService
 
     public async Task<UserResponseDto> SignInAsync(SignInDto dto)
     {
-        var user = await _repository.GetByEmailAsync(dto.Email);
+        var identifier = LoginIdentifier.Parse(dto.Identifier);
+        var user = identifier switch
+        {
+            { Email: { } email } => await _repository.GetByEmailAsync(email),
+            { PhoneNumber: { } phone } => await _repository.GetByPhoneNumberAsync(phone),
+            _ => null
+        };
 
         if (user is null || !_passwordHasher.Verify(dto.Password, user.PasswordHash))
-            throw new UnauthorizedAccessException("Invalid email or password.");
+            throw new UnauthorizedAccessException("Invalid email, phone number or password.");
 
         return MapToResponse(user);
     }
 
     public async Task InitiateSignInAsync(SignInDto dto)
     {
-        var user = await _repository.GetByEmailAsync(dto.Email);
+        var user = await _repository.GetByEmailAsync(dto.Identifier);
 
         if (user is null || !_passwordHasher.Verify(dto.Password, user.PasswordHash))
             throw new UnauthorizedAccessException("Invalid email or password.");
@@ -123,7 +140,7 @@ public class UserService : IUserService
             CreatedAt = now
         });
 
-        await _emailService.SendLoginCodeAsync(user.Email, user.FirstName, code);
+        await _emailService.SendLoginCodeAsync(user.Email!, user.FirstName, code);
     }
 
     public async Task<UserResponseDto> VerifySignInAsync(VerifyLoginCodeDto dto)
@@ -145,6 +162,7 @@ public class UserService : IUserService
         Id = user.Id,
         Username = user.Username,
         Email = user.Email,
+        PhoneNumber = user.PhoneNumber,
         FirstName = user.FirstName,
         LastName = user.LastName,
         CreatedAt = user.CreatedAt,

@@ -23,7 +23,7 @@ public class SignInAndHashingTests
         _users.Setup(r => r.GetByEmailAsync(user.Email)).ReturnsAsync(user);
         _hasher.Setup(h => h.Verify("test-password", "hash")).Returns(true);
 
-        var result = await Service.SignInAsync(new SignInDto { Email = user.Email, Password = "test-password" });
+        var result = await Service.SignInAsync(new SignInDto { Identifier = user.Email, Password = "test-password" });
 
         result.Id.Should().Be(user.Id);
         _email.VerifyNoOtherCalls();
@@ -36,7 +36,7 @@ public class SignInAndHashingTests
     {
         _users.Setup(r => r.GetByEmailAsync(It.IsAny<string>())).ReturnsAsync(userExists ? new User() : null);
 
-        var act = () => Service.SignInAsync(new SignInDto { Email = "a@example.test", Password = "wrong" });
+        var act = () => Service.SignInAsync(new SignInDto { Identifier = "a@example.test", Password = "wrong" });
 
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
     }

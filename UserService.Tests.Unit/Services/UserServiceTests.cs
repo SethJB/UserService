@@ -35,14 +35,14 @@ public class UserServiceTests
         var dto = new UserDto
         {
             Username = "johndoe",
-            Email = "john@example.com",
+            Identifier = "john@example.com",
             Password = "P@ssword1",
             FirstName = "John",
             LastName = "Doe"
         };
 
         _repositoryMock.Setup(r => r.ExistsByUsernameAsync(dto.Username!)).ReturnsAsync(false);
-        _repositoryMock.Setup(r => r.ExistsByEmailAsync(dto.Email!)).ReturnsAsync(false);
+        _repositoryMock.Setup(r => r.ExistsByEmailAsync(dto.Identifier!)).ReturnsAsync(false);
         _hasherMock.Setup(h => h.Hash(dto.Password!)).Returns("hashed_password");
         _repositoryMock.Setup(r => r.CreateAsync(It.IsAny<User>()))
             .ReturnsAsync((User u) => u);
@@ -51,16 +51,28 @@ public class UserServiceTests
 
         result.Should().NotBeNull();
         result.Username.Should().Be(dto.Username);
-        result.Email.Should().Be(dto.Email);
+        result.Email.Should().Be(dto.Identifier);
         result.FirstName.Should().Be(dto.FirstName);
         result.LastName.Should().Be(dto.LastName);
         result.Id.Should().NotBeEmpty();
     }
 
     [Fact]
+    public async Task CreateUserAsync_without_a_username_makes_a_different_one_each_time()
+    {
+        _repositoryMock.Setup(r => r.CreateAsync(It.IsAny<User>())).ReturnsAsync((User u) => u);
+        UserDto Sam(string email) => new() { Identifier = email, Password = "P@ssword1", FirstName = "Sam", LastName = "Lee" };
+
+        var first = await _sut.CreateUserAsync(Sam("one@example.com"));
+        var second = await _sut.CreateUserAsync(Sam("two@example.com"));
+
+        first.Username.Should().NotBeNullOrWhiteSpace().And.NotBe(second.Username);
+    }
+
+    [Fact]
     public async Task CreateUserAsync_DuplicateUsername_ThrowsInvalidOperationException()
     {
-        var dto = new UserDto { Username = "taken", Email = "new@example.com", Password = "P@ssword1", FirstName = "A", LastName = "B" };
+        var dto = new UserDto { Username = "taken", Identifier = "new@example.com", Password = "P@ssword1", FirstName = "A", LastName = "B" };
         _repositoryMock.Setup(r => r.ExistsByUsernameAsync(dto.Username!)).ReturnsAsync(true);
 
         await _sut.Invoking(s => s.CreateUserAsync(dto))
@@ -71,9 +83,9 @@ public class UserServiceTests
     [Fact]
     public async Task CreateUserAsync_DuplicateEmail_ThrowsInvalidOperationException()
     {
-        var dto = new UserDto { Username = "newuser", Email = "used@example.com", Password = "P@ssword1", FirstName = "A", LastName = "B" };
+        var dto = new UserDto { Username = "newuser", Identifier = "used@example.com", Password = "P@ssword1", FirstName = "A", LastName = "B" };
         _repositoryMock.Setup(r => r.ExistsByUsernameAsync(dto.Username!)).ReturnsAsync(false);
-        _repositoryMock.Setup(r => r.ExistsByEmailAsync(dto.Email!)).ReturnsAsync(true);
+        _repositoryMock.Setup(r => r.ExistsByEmailAsync(dto.Identifier!)).ReturnsAsync(true);
 
         await _sut.Invoking(s => s.CreateUserAsync(dto))
             .Should().ThrowAsync<InvalidOperationException>()
@@ -83,7 +95,7 @@ public class UserServiceTests
     [Fact]
     public async Task CreateUserAsync_HashesPassword()
     {
-        var dto = new UserDto { Username = "u", Email = "e@e.com", Password = "secret123", FirstName = "F", LastName = "L" };
+        var dto = new UserDto { Username = "u", Identifier = "e@e.com", Password = "secret123", FirstName = "F", LastName = "L" };
         _repositoryMock.Setup(r => r.ExistsByUsernameAsync(It.IsAny<string>())).ReturnsAsync(false);
         _repositoryMock.Setup(r => r.ExistsByEmailAsync(It.IsAny<string>())).ReturnsAsync(false);
         _hasherMock.Setup(h => h.Hash("secret123")).Returns("hashed");
@@ -223,7 +235,7 @@ public class UserServiceTests
         _loginCodeRepositoryMock.Setup(r => r.CreateAsync(It.IsAny<LoginCode>()))
             .ReturnsAsync((LoginCode lc) => lc);
 
-        await _sut.InitiateSignInAsync(new SignInDto { Email = user.Email, Password = "P@ssword123" });
+        await _sut.InitiateSignInAsync(new SignInDto { Identifier = user.Email, Password = "P@ssword123" });
 
         _loginCodeRepositoryMock.Verify(r => r.CreateAsync(
             It.Is<LoginCode>(lc => lc.UserId == user.Id && lc.Code.Length == 6 && !lc.Used)), Times.Once);
@@ -235,7 +247,7 @@ public class UserServiceTests
     {
         _repositoryMock.Setup(r => r.GetByEmailAsync(It.IsAny<string>())).ReturnsAsync((User?)null);
 
-        await _sut.Invoking(s => s.InitiateSignInAsync(new SignInDto { Email = "ghost@example.com", Password = "any" }))
+        await _sut.Invoking(s => s.InitiateSignInAsync(new SignInDto { Identifier = "ghost@example.com", Password = "any" }))
             .Should().ThrowAsync<UnauthorizedAccessException>();
     }
 
@@ -246,7 +258,7 @@ public class UserServiceTests
         _repositoryMock.Setup(r => r.GetByEmailAsync(user.Email)).ReturnsAsync(user);
         _hasherMock.Setup(h => h.Verify(It.IsAny<string>(), user.PasswordHash)).Returns(false);
 
-        await _sut.Invoking(s => s.InitiateSignInAsync(new SignInDto { Email = user.Email, Password = "WrongPass!" }))
+        await _sut.Invoking(s => s.InitiateSignInAsync(new SignInDto { Identifier = user.Email, Password = "WrongPass!" }))
             .Should().ThrowAsync<UnauthorizedAccessException>();
     }
 
@@ -259,7 +271,7 @@ public class UserServiceTests
         _loginCodeRepositoryMock.Setup(r => r.CreateAsync(It.IsAny<LoginCode>()))
             .ReturnsAsync((LoginCode lc) => lc);
 
-        await _sut.InitiateSignInAsync(new SignInDto { Email = user.Email, Password = "P@ssword123" });
+        await _sut.InitiateSignInAsync(new SignInDto { Identifier = user.Email, Password = "P@ssword123" });
 
         _repositoryMock.Verify(r => r.GetByEmailAsync(user.Email), Times.Once);
         _repositoryMock.Verify(r => r.GetByUsernameAsync(It.IsAny<string>()), Times.Never);
