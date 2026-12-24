@@ -7,6 +7,7 @@ public class UserResponseDto
     public string? Email { get; set; }
     public string? PhoneNumber { get; set; }
     public int? HouseholdSize { get; set; }
+    public DateTime? TutorialSeenAt { get; set; }
     public string FirstName { get; set; } = string.Empty;
     public string LastName { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }

@@ -101,6 +101,16 @@ public class UserService : IUserService
         await _repository.UpdateAsync(user);
     }
 
+    public async Task MarkTutorialSeenAsync(Guid id)
+    {
+        var user = await _repository.GetByIdAsync(id)
+            ?? throw new KeyNotFoundException($"User with id '{id}' not found.");
+        if (user.TutorialSeenAt is not null) return;
+
+        user.TutorialSeenAt = DateTime.UtcNow;
+        await _repository.UpdateAsync(user);
+    }
+
     public async Task<UserResponseDto?> GetUserAsync(Guid id)
     {
         var user = await _repository.GetByIdAsync(id);
@@ -167,6 +177,7 @@ public class UserService : IUserService
         Email = user.Email,
         PhoneNumber = user.PhoneNumber,
         HouseholdSize = user.HouseholdSize,
+        TutorialSeenAt = user.TutorialSeenAt,
         FirstName = user.FirstName,
         LastName = user.LastName,
         CreatedAt = user.CreatedAt,

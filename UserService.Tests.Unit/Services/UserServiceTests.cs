@@ -70,6 +70,21 @@ public class UserServiceTests
     }
 
     [Fact]
+    public async Task MarkTutorialSeenAsync_keeps_the_first_time()
+    {
+        var user = new User { Id = Guid.NewGuid() };
+        _repositoryMock.Setup(r => r.GetByIdAsync(user.Id)).ReturnsAsync(user);
+
+        await _sut.MarkTutorialSeenAsync(user.Id);
+        var first = user.TutorialSeenAt;
+        await _sut.MarkTutorialSeenAsync(user.Id);
+
+        first.Should().NotBeNull();
+        user.TutorialSeenAt.Should().Be(first);
+        _repositoryMock.Verify(r => r.UpdateAsync(user), Times.Once);
+    }
+
+    [Fact]
     public async Task UpdateUserAsync_saves_the_household_size_and_leaves_the_rest()
     {
         var user = new User { Id = Guid.NewGuid(), Email = "a@e.com", FirstName = "A", LastName = "B" };

@@ -73,6 +73,20 @@ public class UsersController : ControllerBase
         }
     }
 
+    [HttpPut("me/tutorial")]
+    public async Task<IActionResult> MarkTutorialSeen()
+    {
+        try
+        {
+            await _userService.MarkTutorialSeenAsync(User.UserId());
+            return NoContent();
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound();
+        }
+    }
+
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> UpdateUser(Guid id, [FromBody] UserDto dto)
     {
