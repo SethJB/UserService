@@ -7,6 +7,8 @@ public class User
     // An account has an email address, a phone number or both.
     public string? Email { get; set; }
     public string? PhoneNumber { get; set; }
+    /// <summary>How many people this user cooks for. Null until they say.</summary>
+    public int? HouseholdSize { get; set; }
     public string PasswordHash { get; set; } = string.Empty;
     public string FirstName { get; set; } = string.Empty;
     public string LastName { get; set; } = string.Empty;

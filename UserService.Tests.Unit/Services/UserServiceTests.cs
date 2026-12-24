@@ -70,6 +70,18 @@ public class UserServiceTests
     }
 
     [Fact]
+    public async Task UpdateUserAsync_saves_the_household_size_and_leaves_the_rest()
+    {
+        var user = new User { Id = Guid.NewGuid(), Email = "a@e.com", FirstName = "A", LastName = "B" };
+        _repositoryMock.Setup(r => r.GetByIdAsync(user.Id)).ReturnsAsync(user);
+        _repositoryMock.Setup(r => r.UpdateAsync(user)).ReturnsAsync(user);
+
+        var result = await _sut.UpdateUserAsync(user.Id, new UserDto { HouseholdSize = 4 });
+
+        (result.HouseholdSize, result.Email, result.FirstName).Should().Be((4, "a@e.com", "A"));
+    }
+
+    [Fact]
     public async Task CreateUserAsync_DuplicateUsername_ThrowsInvalidOperationException()
     {
         var dto = new UserDto { Username = "taken", Identifier = "new@example.com", Password = "P@ssword1", FirstName = "A", LastName = "B" };

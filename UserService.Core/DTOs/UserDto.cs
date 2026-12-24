@@ -16,6 +16,9 @@ public class UserDto
     [MinLength(8)]
     public string? Password { get; set; }
 
+    [Range(1, 20)]
+    public int? HouseholdSize { get; set; }
+
     public string? FirstName { get; set; }
 
     public string? LastName { get; set; }

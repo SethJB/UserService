@@ -72,6 +72,9 @@ public class UserService : IUserService
             user.Email = dto.Email;
         }
 
+        if (dto.HouseholdSize is not null)
+            user.HouseholdSize = dto.HouseholdSize;
+
         if (dto.FirstName is not null)
             user.FirstName = dto.FirstName;
 
@@ -163,6 +166,7 @@ public class UserService : IUserService
         Username = user.Username,
         Email = user.Email,
         PhoneNumber = user.PhoneNumber,
+        HouseholdSize = user.HouseholdSize,
         FirstName = user.FirstName,
         LastName = user.LastName,
         CreatedAt = user.CreatedAt,
