@@ -1,4 +1,6 @@
 bin/
+# Uploaded pictures belong to users, not to this public repository.
+**/wwwroot/uploads/
 obj/
 /packages/
 riderModule.iml

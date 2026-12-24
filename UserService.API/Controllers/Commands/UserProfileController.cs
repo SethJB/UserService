@@ -65,6 +65,29 @@ public class UserProfileController : ControllerBase
         }
     }
 
+    [HttpPut("me")]
+    public async Task<IActionResult> SaveMine(MyProfileDto dto) =>
+        Ok(await _userProfileService.SaveMineAsync(User.UserId(), dto));
+
+    [HttpPut("me/avatar")]
+    [Consumes("multipart/form-data")]
+    public async Task<IActionResult> SaveMyAvatar(IFormFile avatar)
+    {
+        if (await ImageExtensionAsync(avatar) is null)
+            return BadRequest(new { message = BadAvatar });
+
+        var path = (await SaveAvatarAsync(avatar))!;
+        DeleteAvatarFile(await _userProfileService.SetAvatarAsync(User.UserId(), path));
+        return Ok(new { avatar = path });
+    }
+
+    private void DeleteAvatarFile(string? path)
+    {
+        if (path?.StartsWith("/uploads/avatars/", StringComparison.Ordinal) != true) return;
+        // Only the name is used, so a stored path cannot reach outside the folder.
+        System.IO.File.Delete(Path.Combine(_env.WebRootPath, "uploads", "avatars", Path.GetFileName(path)));
+    }
+
     private const string BadAvatar = "Avatar must be a JPEG, PNG or WebP image of 5 MB or less.";
     private const long MaxAvatarBytes = 5 * 1024 * 1024;
 

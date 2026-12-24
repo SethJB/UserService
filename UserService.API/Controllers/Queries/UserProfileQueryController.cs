@@ -14,6 +14,9 @@ public class UserProfileQueryController : ControllerBase
         _userProfileService = userProfileService;
     }
 
+    [HttpGet("me")]
+    public async Task<IActionResult> GetMine() => Ok(await _userProfileService.GetMineAsync(User.UserId()));
+
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetUserProfile(Guid id)
     {

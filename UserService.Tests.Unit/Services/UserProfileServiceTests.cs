@@ -41,6 +41,37 @@ public class UserProfileServiceTests
         UpdatedAt = DateTime.UtcNow
     };
 
+    // --- the signed-in user's own profile ---
+
+    [Fact]
+    public async Task SaveMineAsync_NoProfileYet_CreatesOneKeepingAPartialAddress()
+    {
+        UserProfile? created = null;
+        _userProfileRepoMock.Setup(r => r.CreateAsync(It.IsAny<UserProfile>()))
+            .Callback<UserProfile>(p => created = p).ReturnsAsync((UserProfile p) => p);
+
+        var saved = await _sut.SaveMineAsync(Guid.NewGuid(), new MyProfileDto { DisplayName = " Sam ", ZipCode = "45000" });
+
+        saved.DisplayName.Should().Be("Sam");
+        saved.ZipCode.Should().Be("45000");
+        created!.Location!.City.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SaveMineAsync_BlankFields_ClearWhatWasThere()
+    {
+        var profile = SampleUserProfile();
+        _userProfileRepoMock.Setup(r => r.GetByUserIdAsync(profile.UserId)).ReturnsAsync(profile);
+        _userProfileRepoMock.Setup(r => r.UpdateAsync(profile)).ReturnsAsync(profile);
+
+        var saved = await _sut.SaveMineAsync(profile.UserId, new MyProfileDto { Bio = "" });
+
+        saved.Bio.Should().BeNull();
+        saved.DisplayName.Should().BeNull();
+        saved.Avatar.Should().Be("/uploads/avatars/sample.png");
+        profile.Location.Should().BeNull();
+    }
+
     // --- CreateUserProfileAsync ---
 
     [Fact]

@@ -90,6 +90,65 @@ public class UserProfileService : IUserProfileService
         return userProfile is null ? null : MapToResponse(userProfile);
     }
 
+    public async Task<MyProfileDto> GetMineAsync(Guid userId) =>
+        ToMine(await _userProfileRepository.GetByUserIdAsync(userId));
+
+    public async Task<MyProfileDto> SaveMineAsync(Guid userId, MyProfileDto dto)
+    {
+        static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+        var profile = await FindOrNewAsync(userId);
+        profile.DisplayName = Clean(dto.DisplayName);
+        profile.Bio = Clean(dto.Bio);
+
+        string?[] address = [dto.AddressLine1, dto.AddressLine2, dto.City, dto.State, dto.ZipCode];
+        profile.Location = address.All(string.IsNullOrWhiteSpace) ? null : new Location
+        {
+            AddressLine1 = Clean(dto.AddressLine1) ?? string.Empty,
+            AddressLine2 = Clean(dto.AddressLine2),
+            City = Clean(dto.City) ?? string.Empty,
+            State = Clean(dto.State) ?? string.Empty,
+            ZipCode = Clean(dto.ZipCode) ?? string.Empty,
+        };
+
+        return ToMine(await StoreAsync(profile));
+    }
+
+    public async Task<string?> SetAvatarAsync(Guid userId, string avatarPath)
+    {
+        var profile = await FindOrNewAsync(userId);
+        var replaced = profile.Avatar;
+        profile.Avatar = avatarPath;
+        await StoreAsync(profile);
+        return replaced;
+    }
+
+    // A new profile has no id until it is stored.
+    private async Task<UserProfile> FindOrNewAsync(Guid userId) =>
+        await _userProfileRepository.GetByUserIdAsync(userId)
+        ?? new UserProfile { UserId = userId, CreatedAt = DateTime.UtcNow };
+
+    private Task<UserProfile> StoreAsync(UserProfile profile)
+    {
+        profile.UpdatedAt = DateTime.UtcNow;
+        if (profile.Id != Guid.Empty) return _userProfileRepository.UpdateAsync(profile);
+
+        profile.Id = Guid.NewGuid();
+        return _userProfileRepository.CreateAsync(profile);
+    }
+
+    private static MyProfileDto ToMine(UserProfile? profile) => new()
+    {
+        DisplayName = profile?.DisplayName,
+        Bio = profile?.Bio,
+        AddressLine1 = profile?.Location?.AddressLine1,
+        AddressLine2 = profile?.Location?.AddressLine2,
+        City = profile?.Location?.City,
+        State = profile?.Location?.State,
+        ZipCode = profile?.Location?.ZipCode,
+        Avatar = profile?.Avatar,
+    };
+
     private static UserProfileResponseDto MapToResponse(UserProfile userProfile) => new()
     {
         Id = userProfile.Id,
